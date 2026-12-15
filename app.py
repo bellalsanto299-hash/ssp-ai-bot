@@ -1,4 +1,4 @@
-arrtrt
+
 import os, time, threading, requests
 from flask import Flask
 from PIL import Image, ImageDraw, ImageFont
