@@ -4,8 +4,8 @@ from datetime import datetime
 
 app = Flask(__name__)
 
-TOKEN = "9149057758:AAHMi6SclIZH4V8RcoekMaxcHXyMeGolUDY"
-CHAT_ID = "@ssp_ai_signal"
+TOKEN = "9149057758:AAHMi6ScIIZH4V8RcoekMaxcHXyMeGolUDY"
+CHAT_ID = "@ssp_trading_bd"
 def send_signal(text):
    url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
    requests.post(url, json={"chat_id": CHAT_ID, "text": text})
