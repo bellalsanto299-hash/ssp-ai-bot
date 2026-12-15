@@ -68,4 +68,4 @@ def home():
     return "S.S.P AI Bot Running"
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)RUERUU
+    app.run(host="0.0.0.0", port=10000)
