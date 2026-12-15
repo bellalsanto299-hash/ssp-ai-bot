@@ -4,7 +4,7 @@ from datetime import datetime
 
 app = Flask(__name__)
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN")
+TOKEN = os.9149057758:AAEia5PfYVKVPQ1AhyyAwcNY0iekIxASCoc
 CHANNEL = "@ssp_ai_signal"
 
 def send_signal(text):
