@@ -1,4 +1,7 @@
 Flask
 requests
-python-telegram-bot
 Pillow
+yfinance
+pandas
+numpy
+pytz
