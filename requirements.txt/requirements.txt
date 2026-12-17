@@ -1,3 +1,7 @@
 Flask
 requests
 Pillow
+yfinance
+pandas
+numpy
+pytz
