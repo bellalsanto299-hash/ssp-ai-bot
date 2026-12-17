@@ -1,8 +1,20 @@
 import os, time, requests, yfinance as yf
 import pandas as pd
 import numpy as np
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 import pytz
+from flask import Flask
+import threading
+
+# Render কে বাঁচিয়ে রাখার জন্য ছোট ওয়েব সার্ভার
+app = Flask(__name__)
+@app.route('/')
+def home():
+    return "SSP Bot V4 is Running!"
+def run_web():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+threading.Thread(target=run_web, daemon=True).start()
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
@@ -19,16 +31,11 @@ PAIRS = {
 
 last_signal_time = {}
 
-# V4 - NEWS FILTER
-# বাংলাদেশ টাইমে সন্ধ্যা 6:30 থেকে রাত 9:30 পর্যন্ত US নিউজ থাকে
-# এই সময় বট সিগন্যাল দিবে না
 def is_news_time():
     dhaka = pytz.timezone("Asia/Dhaka")
     now = datetime.now(dhaka)
-    # শনি-রবি মার্কেট বন্ধ, তাও চেক
     if now.weekday() >= 5:
         return True
-    # 18:30 থেকে 21:30 পর্যন্ত ব্লক
     start = now.replace(hour=18, minute=30, second=0)
     end = now.replace(hour=21, minute=30, second=0)
     if start <= now <= end:
@@ -58,21 +65,17 @@ def check_pair(name, symbol):
             df.columns = df.columns.get_level_values(0)
         close = df["Close"]
         rsi = get_rsi(close).iloc[-1]
-        # Trend Filter - 20 EMA
         ema20 = close.ewm(span=20).mean().iloc[-1]
         price = close.iloc[-1]
         trend_up = price > ema20
         trend_down = price < ema20
-
         signal = None
         if rsi < 30 and trend_up:
             signal = "CALL"
         elif rsi > 70 and trend_down:
             signal = "PUT"
-
         if signal:
             now = time.time()
-            # Cooldown - 15 মিনিটে 1 টার বেশি না
             if name in last_signal_time and now - last_signal_time[name] < 900:
                 return
             last_signal_time[name] = now
