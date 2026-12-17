@@ -92,7 +92,7 @@ def check_pair(name, symbol):
         # --- END NEW ---
         msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\nPair: {name}\nDirection: {signal} {'🟢 UP' if signal=='CALL' else '🔴 DOWN'}\nEntry Time: {entry_time}\nExpiry: 1 Minute\nRSI: {rsi:.1f}\nTrend: {trend_txt}\nConfidence: {confidence}%\n\n⚡ 10 সেকেন্ডের মধ্যে এন্ট্রি নাও"
         send(msg)
-            print(f"Signal sent: {name} {signal}")
+        print(f"Signal sent: {name} {signal}")
     except Exception as e:
         print(f"Error {name}: {e}")
 
