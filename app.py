@@ -1,94 +1,95 @@
+import os, time, requests, yfinance as yf
+import pandas as pd
+import numpy as np
+from datetime import datetime, timezone, timedelta
+import pytz
 
-import requests
-import time
-import threading
-from flask import Flask
+TOKEN = os.environ.get("TELEGRAM_TOKEN")
+CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
-TOKEN = "9149057758:AAHMi6ScIIZH4V8RcoekMaxcHXyMeGolUDY"
-CHAT_ID = "@ssp_trading_bd"
-
-app = Flask(__name__)
-@app.route('/')
-def home():
-    return "SSP V3 Bot is Running!"
-
-# শুধু লাইভ পেয়ার, OTC নাই
 PAIRS = {
     "EUR/USD": "EURUSD=X",
     "GBP/USD": "GBPUSD=X",
+    "AUD/USD": "AUDUSD=X",
     "USD/JPY": "USDJPY=X",
+    "USD/CAD": "USDCAD=X",
     "EUR/JPY": "EURJPY=X",
     "GBP/JPY": "GBPJPY=X",
-    "AUD/USD": "AUDUSD=X",
-    "USD/CAD": "USDCAD=X",
 }
 
 last_signal_time = {}
 
+# V4 - NEWS FILTER
+# বাংলাদেশ টাইমে সন্ধ্যা 6:30 থেকে রাত 9:30 পর্যন্ত US নিউজ থাকে
+# এই সময় বট সিগন্যাল দিবে না
+def is_news_time():
+    dhaka = pytz.timezone("Asia/Dhaka")
+    now = datetime.now(dhaka)
+    # শনি-রবি মার্কেট বন্ধ, তাও চেক
+    if now.weekday() >= 5:
+        return True
+    # 18:30 থেকে 21:30 পর্যন্ত ব্লক
+    start = now.replace(hour=18, minute=30, second=0)
+    end = now.replace(hour=21, minute=30, second=0)
+    if start <= now <= end:
+        return True
+    return False
+
 def send(msg):
     url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
     try:
-        requests.post(url, data={"chat_id": CHAT_ID, "text": msg, "parse_mode": "HTML"})
-    except:
-        pass
+        requests.post(url, json={"chat_id": CHAT_ID, "text": msg, "parse_mode": "Markdown"}, timeout=10)
+    except Exception as e:
+        print("Telegram Error:", e)
 
-def get_data(symbol):
+def get_rsi(close, period=14):
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0).rolling(period).mean()
+    loss = -delta.where(delta < 0, 0).rolling(period).mean()
+    rs = gain / loss
+    return 100 - (100 / (1 + rs))
+
+def check_pair(name, symbol):
     try:
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1d&interval=1m"
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10).json()
-        closes = r["chart"]["result"][0]["indicators"]["quote"][0]["close"]
-        closes = [x for x in closes if x is not None]
-        if len(closes) < 210:
-            return None, None, None
-        # RSI
-        gains, losses = [], []
-        for i in range(1, len(closes)):
-            diff = closes[i] - closes[i-1]
-            gains.append(max(diff, 0))
-            losses.append(max(-diff, 0))
-        avg_gain = sum(gains[-14:]) / 14
-        avg_loss = sum(losses[-14:]) / 14
-        if avg_loss == 0:
-            rsi = 100
-        else:
-            rs = avg_gain / avg_loss
-            rsi = 100 - (100 / (1 + rs))
-        # EMA 200 - Trend
-        ema = closes[0]
-        k = 2 / (200 + 1)
-        for price in closes[1:]:
-            ema = price * k + ema * (1 - k)
-        return rsi, closes[-1], ema
-    except:
-        return None, None, None
+        df = yf.download(symbol, period="1d", interval="1m", progress=False)
+        if df.empty or len(df) < 50:
+            return
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        close = df["Close"]
+        rsi = get_rsi(close).iloc[-1]
+        # Trend Filter - 20 EMA
+        ema20 = close.ewm(span=20).mean().iloc[-1]
+        price = close.iloc[-1]
+        trend_up = price > ema20
+        trend_down = price < ema20
 
-def bot_loop():
-    while True:
-        print("V3 Checking...")
-        for name, symbol in PAIRS.items():
-            rsi, price, ema = get_data(symbol)
-            if rsi is None:
-                continue
+        signal = None
+        if rsi < 30 and trend_up:
+            signal = "CALL"
+        elif rsi > 70 and trend_down:
+            signal = "PUT"
 
-            signal = None
-            # Trend Filter সহ সিগন্যাল
-            if rsi < 30 and price > ema:
-                signal = "CALL"
-            elif rsi > 70 and price < ema:
-                signal = "PUT"
-            else:
-                continue
-
-            # Cooldown - 15 মিনিটে 1 টার বেশি না
+        if signal:
             now = time.time()
-            if name in last_signal_time and (now - last_signal_time[name] < 900):
-                continue
+            # Cooldown - 15 মিনিটে 1 টার বেশি না
+            if name in last_signal_time and now - last_signal_time[name] < 900:
+                return
             last_signal_time[name] = now
-
-            msg = f"🚨 <b>SSP V3 SIGNAL</b> 🚨\n\nASSET: {name}\nTIME: 1MIN\nSignal: {signal}\nRSI: {rsi:.1f}\nTrend: {'UP' if price > ema else 'DOWN'} ✅\n\n⚠️ Trend কনফার্ম করা সিগন্যাল"
+            trend_txt = "UP ✅" if trend_up else "DOWN ✅"
+            msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\n💱 Pair: {name}\n📊 Direction: {signal}\n📈 RSI (1m): {rsi:.1f}\n📉 Trend: {trend_txt}\n⏱️ Expiry: 1 Minute\n\n⚡ *News Filter ON - Safe Time*"
             send(msg)
-            print(f"Sent {name} {signal}")
-        time.sleep(60)
+            print(f"Signal sent: {name} {signal}")
+    except Exception as e:
+        print(f"Error {name}: {e}")
 
-threading.Thread(target=bot_loop, daemon=True).start()
-app.run(host="0.0.0.0", port=10000)
+send("🤖 *SSP Bot V4 Started!*\n✅ Trend Filter + Cooldown + News Filter ON\n🛡️ News Time (6:30PM-9:30PM) এ সিগন্যাল বন্ধ থাকবে")
+
+while True:
+    if is_news_time():
+        print("News Time / Market Closed - Waiting...")
+        time.sleep(60)
+        continue
+    for name, sym in PAIRS.items():
+        check_pair(name, sym)
+    time.sleep(60)
