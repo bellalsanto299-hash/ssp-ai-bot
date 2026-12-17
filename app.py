@@ -79,9 +79,19 @@ def check_pair(name, symbol):
             if name in last_signal_time and now - last_signal_time[name] < 900:
                 return
             last_signal_time[name] = now
-            trend_txt = "UP ✅" if trend_up else "DOWN ✅"
-            msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\n💱 Pair: {name}\n📊 Direction: {signal}\n📈 RSI (1m): {rsi:.1f}\n📉 Trend: {trend_txt}\n⏱️ Expiry: 1 Minute\n\n⚡ *News Filter ON - Safe Time*"
-            send(msg)
+            trend_txt = "UP ✅" if trend_up else "DOWN 🔴"
+        # --- NEW: Entry Time + Confidence ---
+        from datetime import datetime, timedelta
+        entry_dt = datetime.now() + timedelta(minutes=1)
+        entry_time = entry_dt.strftime("%H:%M")
+        if signal == "CALL":
+            confidence = int(75 + (30 - rsi) * 1.5)
+        else:
+            confidence = int(75 + (rsi - 70) * 1.5)
+        confidence = max(75, min(confidence, 95))
+        # --- END NEW ---
+        msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\nPair: {name}\nDirection: {signal} {'🟢 UP' if signal=='CALL' else '🔴 DOWN'}\nEntry Time: {entry_time}\nExpiry: 1 Minute\nRSI: {rsi:.1f}\nTrend: {trend_txt}\nConfidence: {confidence}%\n\n⚡ 10 সেকেন্ডের মধ্যে এন্ট্রি নাও"
+        send(msg)
             print(f"Signal sent: {name} {signal}")
     except Exception as e:
         print(f"Error {name}: {e}")
