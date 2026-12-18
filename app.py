@@ -82,7 +82,7 @@ def check_pair(name, symbol):
             trend_txt = "UP ✅" if trend_up else "DOWN 🔴"
         # --- NEW: Entry Time + Confidence ---
         from datetime import datetime, timedelta
-        entry_dt = datetime.now() + timedelta(minutes=1)
+        entry_dt = datetime.now(pytz.timezone("Asia/Dhaka")) + timedelta(minutes=1)
         entry_time = entry_dt.strftime("%H:%M")
         if signal == "CALL":
             confidence = int(75 + (30 - rsi) * 1.5)
