@@ -90,7 +90,8 @@ def check_pair(name, symbol):
             confidence = int(75 + (rsi - 70) * 1.5)
         confidence = max(75, min(confidence, 95))
         # --- END NEW ---
-        msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\nPair: {name}\nDirection: {signal} {'🟢 UP' if signal=='CALL' else '🔴 DOWN'}\nEntry Time: {entry_time}\nExpiry: 1 Minute\nRSI: {rsi:.1f}\nTrend: {trend_txt}\nConfidence: {confidence}%\n\n⚡ 10 সেকেন্ডের মধ্যে এন্ট্রি নাও"
+        reason = "RSI onek niche namse, tai CALL gese" if signal == "CALL" else "RSI onek upore uthse, tai PUT gese"
+        msg = f"🚨 *SSP V4 SIGNAL* 🚨\n\nPair: {name}\nDirection: {signal} {'🟢 UP' if signal=='CALL' else '🔴 DOWN'}\nEntry Time: {entry_time}\nExpiry: 1 Minute\nRSI: {rsi:.1f}\nTrend: {trend_txt}\nConfidence: {confidence}%\nReason: {reason}\n\n⚡ 10 সেকেন্ডের মধ্যে এন্ট্রি নাও"
         send(msg)
         print(f"Signal sent: {name} {signal}")
     except Exception as e:
