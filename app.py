@@ -58,7 +58,7 @@ def get_rsi(close, period=14):
 
 def check_pair(name, symbol):
     try:
-        df = yf.download(symbol, period="1d", interval="1m", progress=False)
+        df = yf.download(symbol, period="3mo", interval="1d", progress=False)
         if df.empty or len(df) < 50:
             return
         if isinstance(df.columns, pd.MultiIndex):
